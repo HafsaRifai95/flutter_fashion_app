@@ -1,219 +1,173 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'firestore_service.dart';
 import 'product_details.dart';
-import 'home_page.dart';
-import 'cart_page.dart';
-import 'profile_page.dart';
+import 'wishlist_page.dart';
+import 'wishlist_data.dart';
 
 class BagsPage extends StatefulWidget {
   const BagsPage({super.key});
-
   @override
   State<BagsPage> createState() => _BagsPageState();
 }
 
 class _BagsPageState extends State<BagsPage> {
+  final FirestoreService _fs = FirestoreService();
   final TextEditingController searchController = TextEditingController();
-
-  final List<Map<String, String>> products = [
-    {
-      "name": "small shoulder bag",
-      "price": "Rs.2,500",
-      "image": "assets/small shoulder bag.jpg",
-    },
-    {
-      "name": "simple oblique bag",
-      "price": "Rs.3,800",
-      "image": "assets/simple oblique bag.jpg",
-    },
-    {
-      "name": "premium tote bag",
-      "price": "Rs.7,200",
-      "image": "assets/premium tote bag.jpg",
-    },
-    {
-      "name": "luxury tote bag",
-      "price": "Rs.8,600",
-      "image": "assets/luxury tote bags.jpg",
-    },
-    {
-      "name": "large capacity shoulder bag",
-      "price": "Rs.8,000",
-      "image": "assets/large capacity shoulder bag.jpg",
-    },
-    {
-      "name": "fashionable white strips bag",
-      "price": "Rs.7,200",
-      "image": "assets/fashionable white strips bag.jpg",
-    },
-    {
-      "name": "crossbody bag",
-      "price": "Rs.3,000",
-      "image": "assets/crossbody bag.jpg",
-    },
-    {
-      "name": "corduroy tote bag",
-      "price": "Rs.5,500",
-      "image": "assets/corduroy tote bag.jpg",
-    },
-  ];
-
   String searchText = "";
 
   @override
   Widget build(BuildContext context) {
-    final filteredProducts = products.where((product) {
-      return product["name"]!
-          .toLowerCase()
-          .contains(searchText.toLowerCase());
-    }).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        onTap: (index) {
-          if (index == 0) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const HomePage()),
-            );
-          } else if (index == 1) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CartPage()),
-            );
-          } else if (index == 2) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ProfilePage()),
-            );
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
-          BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: "Cart"),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
-        ],
-      ),
-
+      bottomNavigationBar: const VelouraBottomNavigationBar(currentIndex: 0),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Padding(
             padding: const EdgeInsets.all(16),
-
             child: Column(
               children: [
-
-                // TOP BAR
                 Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.pop(context),
-                    ),
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.pop(context)),
                     const Expanded(
-                      child: Center(
-                        child: Text(
-                          "Bags",
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
+                        child: Center(
+                            child: Text("Bags",
+                                style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold)))),
+                    IconButton(
+                      icon: const Icon(Icons.favorite, color: Colors.red),
+                      onPressed: () {
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const WishlistPage()));
+                      },
                     ),
-                    const SizedBox(width: 48),
                   ],
                 ),
-
                 const SizedBox(height: 10),
-
-                // SEARCH BAR
                 TextField(
                   controller: searchController,
-                  onChanged: (value) {
+                  onChanged: (v) {
                     setState(() {
-                      searchText = value;
+                      searchText = v;
                     });
                   },
                   decoration: InputDecoration(
-                    hintText: "Search bags",
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
+                      hintText: "Search bags",
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(30),
+                          borderSide: BorderSide.none)),
                 ),
-
                 const SizedBox(height: 20),
-
                 Expanded(
-                  child: filteredProducts.isEmpty
-                      ? const Center(
-                          child: Text(
-                            "No bags found",
-                            style: TextStyle(fontSize: 18),
-                          ),
-                        )
-                      : GridView.builder(
-                          itemCount: filteredProducts.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 15,
-                            mainAxisSpacing: 15,
-                            childAspectRatio: 0.72,
-                          ),
-                          itemBuilder: (context, index) {
-                            final product = filteredProducts[index];
-
-                            return GestureDetector(
-                              onTap: () {
-                                Navigator.push(
+                  child: StreamBuilder<QuerySnapshot>(
+                    stream: _fs.getProductsByCategory('Bags'),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting)
+                        return const Center(child: CircularProgressIndicator());
+                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty)
+                        return const Center(
+                            child: Text("No bags found",
+                                style: TextStyle(fontSize: 18)));
+                      final filtered = snapshot.data!.docs.where((doc) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        final name =
+                            (data['name'] ?? '').toString().toLowerCase();
+                        return name.contains(searchText.toLowerCase());
+                      }).toList();
+                      if (filtered.isEmpty)
+                        return const Center(
+                            child: Text("No bags found",
+                                style: TextStyle(fontSize: 18)));
+                      return GridView.builder(
+                        itemCount: filtered.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 15,
+                                mainAxisSpacing: 15,
+                                childAspectRatio: 0.72),
+                        itemBuilder: (context, index) {
+                          final d =
+                              filtered[index].data() as Map<String, dynamic>;
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => ProductDetailPage(
-                                      name: product["name"]!,
-                                      price: product["price"]!,
-                                      image: product["image"]!,
-                                    ),
-                                  ),
-                                );
-                              },
-
-                              child: Column(
+                                      builder: (_) => ProductDetailPage(
+                                          name: d['name'] ?? '',
+                                          price: d['price'] ?? '',
+                                          image: d['image'] ?? '')));
+                            },
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(15),
-                                    child: Image.asset(
-                                      product["image"]!,
-                                      height: 180,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-
+                                  Stack(children: [
+                                    ClipRRect(
+                                        borderRadius: BorderRadius.circular(15),
+                                        child: Image.asset(d['image'] ?? '',
+                                            height: 180,
+                                            width: double.infinity,
+                                            fit: BoxFit.cover)),
+                                    Positioned(
+                                        top: 10,
+                                        right: 10,
+                                        child: CircleAvatar(
+                                            backgroundColor: Colors.white,
+                                            child: IconButton(
+                                              icon: Icon(
+                                                  WishlistData.wishlistItems
+                                                          .any((i) =>
+                                                              i["name"] ==
+                                                              d['name'])
+                                                      ? Icons.favorite
+                                                      : Icons.favorite_border,
+                                                  color: Colors.red,
+                                                  size: 20),
+                                              onPressed: () {
+                                                setState(() {
+                                                  if (WishlistData.wishlistItems
+                                                      .any((i) =>
+                                                          i["name"] ==
+                                                          d['name'])) {
+                                                    WishlistData.wishlistItems
+                                                        .removeWhere((i) =>
+                                                            i["name"] ==
+                                                            d['name']);
+                                                  } else {
+                                                    WishlistData.wishlistItems
+                                                        .add({
+                                                      "name": d['name'] ?? '',
+                                                      "price": d['price'] ?? '',
+                                                      "image": d['image'] ?? ''
+                                                    });
+                                                  }
+                                                });
+                                              },
+                                            ))),
+                                  ]),
                                   const SizedBox(height: 8),
-
-                                  Text(
-                                    product["name"]!,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-
-                                  Text(product["price"]!),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
+                                  Text(d['name'] ?? '',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold),
+                                      textAlign: TextAlign.center),
+                                  Text(d['price'] ?? ''),
+                                ]),
+                          );
+                        },
+                      );
+                    },
+                  ),
                 ),
               ],
             ),

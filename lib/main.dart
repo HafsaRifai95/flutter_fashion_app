@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
-import 'login_page.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-void main() {
-  runApp(VelouraApp());
+import 'firebase_options.dart';
+import 'login_page.dart';
+import 'upload_products.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  //await uploadProducts();
+
+  runApp(const VelouraApp());
 }
 
 class VelouraApp extends StatelessWidget {
+  const VelouraApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -13,7 +25,7 @@ class VelouraApp extends StatelessWidget {
       title: 'Veloura',
       theme: ThemeData(
         fontFamily: 'Arial',
-        scaffoldBackgroundColor: Color(0xFFF5F5F5), // your app color
+        scaffoldBackgroundColor: const Color(0xFFF5F5F5),
       ),
       home: LoginPage(),
     );

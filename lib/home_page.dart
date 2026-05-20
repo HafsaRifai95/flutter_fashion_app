@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firestore_service.dart';
 import 'product_details.dart';
 import 'dresses_page.dart';
 import 'shoes_page.dart';
 import 'bags_page.dart';
 import 'cart_page.dart';
 import 'profile_page.dart';
+import 'wishlist_data.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -14,66 +18,17 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final List<Map<String, String>> featuredProducts = [
-    {
-      "name": "T-shirt",
-      "price": "Rs.2500",
-      "image": "assets/sort sleeve tshirt.jpg",
-    },
-    {
-      "name": "Dress",
-      "price": "Rs.3500",
-      "image": "assets/girls floral dress.jpg",
-    },
-  ];
-
+  final FirestoreService _firestoreService = FirestoreService();
   String searchText = "";
 
   @override
   Widget build(BuildContext context) {
-    final filteredProducts = featuredProducts.where((product) {
-      final name = product["name"]!.toLowerCase();
-      return name.contains(searchText.toLowerCase());
-    }).toList();
+    final user = FirebaseAuth.instance.currentUser;
+    final userName = user?.displayName ?? "User";
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        onTap: (index) {
-          if (index == 1) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const CartPage(),
-              ),
-            );
-          } else if (index == 2) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ProfilePage(),
-              ),
-            );
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: "Home",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart),
-            label: "Cart",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: "Profile",
-          ),
-        ],
-      ),
-
+      backgroundColor: const Color(0xFFF7F3EE),
+      bottomNavigationBar: const VelouraBottomNavigationBar(currentIndex: 0),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
@@ -81,19 +36,20 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                "Veloura",
+                "VELOURA",
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 30,
                   fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                  color: Colors.black,
                 ),
               ),
-
-              const SizedBox(height: 5),
-
-              const Text("Hii, Hafiii 👋"),
-
-              const SizedBox(height: 15),
-
+              const SizedBox(height: 4),
+              const Text(
+                "HELLO!!! 👋",
+                style: TextStyle(color: Colors.grey, fontSize: 14),
+              ),
+              const SizedBox(height: 20),
               TextField(
                 onChanged: (value) {
                   setState(() {
@@ -101,7 +57,7 @@ class _HomePageState extends State<HomePage> {
                   });
                 },
                 decoration: InputDecoration(
-                  hintText: "Search products",
+                  hintText: "Search fashion...",
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   fillColor: Colors.white,
@@ -111,25 +67,20 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-
-              const SizedBox(height: 20),
-
+              const SizedBox(height: 25),
               const Text(
                 "Categories",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-
-              const SizedBox(height: 10),
-
+              const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: () {
+                    categoryItem(
+                      "Dresses",
+                      "assets/dress pic.jpg",
+                      () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -137,16 +88,12 @@ class _HomePageState extends State<HomePage> {
                           ),
                         );
                       },
-                      child: categoryItem(
-                        "Dresses",
-                        "assets/dress pic.jpg",
-                      ),
                     ),
-
-                    const SizedBox(width: 15),
-
-                    GestureDetector(
-                      onTap: () {
+                    const SizedBox(width: 12),
+                    categoryItem(
+                      "Shoes",
+                      "assets/shoes pic.jpg",
+                      () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -154,16 +101,12 @@ class _HomePageState extends State<HomePage> {
                           ),
                         );
                       },
-                      child: categoryItem(
-                        "Shoes",
-                        "assets/shoes pic.jpg",
-                      ),
                     ),
-
-                    const SizedBox(width: 15),
-
-                    GestureDetector(
-                      onTap: () {
+                    const SizedBox(width: 12),
+                    categoryItem(
+                      "Bags",
+                      "assets/bags.jpg",
+                      () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -171,53 +114,65 @@ class _HomePageState extends State<HomePage> {
                           ),
                         );
                       },
-                      child: categoryItem(
-                        "Bags",
-                        "assets/bags.jpg",
-                      ),
                     ),
                   ],
                 ),
               ),
-
               const SizedBox(height: 25),
-
               const Text(
                 "Featured",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 10),
+              // StreamBuilder for featured products from Firestore
+              StreamBuilder<QuerySnapshot>(
+                stream: _firestoreService.getProductsByCategory('Featured'),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-              filteredProducts.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          "No products found",
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ),
-                    )
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: filteredProducts.map((product) {
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 15),
-                            child: productItem(
-                              context,
-                              product["name"]!,
-                              product["price"]!,
-                              product["image"]!,
-                            ),
-                          );
-                        }).toList(),
-                      ),
+                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text("No products found"),
+                    );
+                  }
+
+                  final allProducts = snapshot.data!.docs;
+                  final filteredProducts = allProducts.where((doc) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    final name = (data['name'] ?? '').toString().toLowerCase();
+                    return name.contains(searchText.toLowerCase());
+                  }).toList();
+
+                  if (filteredProducts.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text("No products found"),
+                    );
+                  }
+
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: filteredProducts.map((doc) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 15),
+                          child: productItem(
+                            context,
+                            data['name'] ?? '',
+                            data['price'] ?? '',
+                            data['image'] ?? '',
+                            data['category'] ?? '',
+                          ),
+                        );
+                      }).toList(),
                     ),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -225,21 +180,24 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget categoryItem(String title, String image) {
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.asset(
-            image,
-            width: 140,
-            height: 140,
-            fit: BoxFit.cover,
+  Widget categoryItem(String title, String image, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: Image.asset(
+              image,
+              width: 120,
+              height: 120,
+              fit: BoxFit.cover,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(title),
-      ],
+          const SizedBox(height: 6),
+          Text(title),
+        ],
+      ),
     );
   }
 
@@ -248,36 +206,57 @@ class _HomePageState extends State<HomePage> {
     String name,
     String price,
     String image,
+    String category,
   ) {
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProductDetailPage(
-                  name: name,
-                  price: price,
-                  image: image,
-                ),
-              ),
-            );
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.asset(
-              image,
-              width: 200,
-              height: 200,
-              fit: BoxFit.cover,
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProductDetailPage(
+              name: name,
+              price: price,
+              image: image,
             ),
           ),
+        );
+      },
+      child: Container(
+        width: 180,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(name),
-        Text(price),
-      ],
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Image.asset(
+                image,
+                height: 160,
+                width: 160,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              name,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              price,
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
